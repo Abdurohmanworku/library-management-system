@@ -1,0 +1,104 @@
+## Testing
+
+### Manual database verification
+
+After applying migrations and running the seed script, verify the data using Prisma Studio:
+
+```bash
+npx prisma studio
+```
+
+Open the URL displayed in the terminal, usually:
+
+```text
+http://localhost:5555
+```
+
+Check the following:
+
+- The `Genre` table contains at least 4 records.
+- The `Book` table contains at least 15 records.
+- Every book has a valid `genreId`.
+- The `User` table contains one `LIBRARIAN` and one `PATRON`.
+- The `Review` table contains at least one review.
+
+### SQL verification
+
+You can also verify the seeded data using SQL:
+
+```sql
+SELECT COUNT(*) AS genre_count FROM "Genre";
+SELECT COUNT(*) AS book_count FROM "Book";
+SELECT COUNT(*) AS user_count FROM "User";
+SELECT COUNT(*) AS review_count FROM "Review";
+```
+
+Expected results:
+
+| Table | Expected minimum count |
+|---|---:|
+| `Genre` | 4 |
+| `Book` | 15 |
+| `User` | 2 |
+| `Review` | 1 |
+
+### Verify book-genre relationship
+
+Run this query to confirm that every book is connected to a genre:
+
+```sql
+SELECT b.title, g.name AS genre
+FROM "Book" b
+JOIN "Genre" g ON b."genreId" = g.id
+ORDER BY g.name, b.title;
+```
+
+Every result should include a genre name. No book should have a missing or invalid genre relationship.
+
+### Verify unique constraints
+
+The following should fail because the genre name and slug must be unique:
+
+```sql
+INSERT INTO "Genre" ("name", "slug")
+VALUES ('Fantasy', 'fantasy');
+```
+
+The following should fail because a user cannot submit two reviews for the same book:
+
+```sql
+INSERT INTO "Review" ("rating", "bookId", "userId")
+VALUES (5, 1, 1);
+```
+
+Use an existing `bookId` and `userId` when testing this constraint.
+
+### Prisma validation
+
+Run:
+
+```bash
+npx prisma validate
+```
+
+This confirms that the Prisma schema is syntactically valid and that relationships are correctly defined.
+
+### Migration verification
+
+Run:
+
+```bash
+npx prisma migrate status
+```
+
+This confirms that all migrations have been applied to the connected database.
+
+### Future automated tests
+
+For future development, the project can include:
+
+- Unit tests for services, using mocked Prisma methods.
+- Integration tests that run against a temporary PostgreSQL database.
+- End-to-end tests for API endpoints after controllers and services are implemented.
+
+Prisma recommends integration tests that start a database, apply migrations, run tests, and clean up the test environment afterward. NestJS also supports unit and end-to-end testing through its testing utilities. [107][108][111][113]
