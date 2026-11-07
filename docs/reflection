@@ -1,0 +1,41 @@
+## Reflection
+
+### What I learned
+
+This assignment helped me understand how to design a relational database schema using Prisma and PostgreSQL. I learned how to define models, enums, foreign keys, relations, indexes, and delete behavior in a type-safe way.
+
+The most important concept was the relationship between `Book` and `Genre`. Instead of storing genre details directly inside every book, the `Book` model stores a `genreId` foreign key that points to a `Genre` record. This avoids duplicated genre data and makes it easier to update or filter genres consistently.
+
+### Schema decisions
+
+I chose a normalized relational design because genres are reusable categories. For example, many books can belong to the Fantasy genre, but the genre itself should exist only once in the database.
+
+I also added an index on `Book.genreId` because querying books by genre is likely to be a common operation in a library application. The `Restrict` delete rule protects data integrity by preventing a genre from being deleted while books still depend on it.
+
+For the optional `Review` model, I used a composite unique constraint on `bookId` and `userId`. This prevents the same user from submitting multiple reviews for the same book while still allowing different users to review the same book.
+
+### Prisma versus document databases
+
+Modeling data in Prisma felt more structured than modeling in a document database such as MongoDB. In Prisma, relationships must be explicitly defined using foreign keys and relation fields. This makes the database structure clear and helps prevent inconsistent references between records.
+
+In a document database, it is common to embed related data directly inside a document. For example, genre information could be stored inside each book document. That approach can be convenient for simple read-heavy applications, but it can lead to duplicated or inconsistent data when the same category is reused across many records.
+
+With Prisma and PostgreSQL, I could clearly express that each book belongs to one genre and that each genre can have many books. This made the data model easier to reason about and better suited to a library catalog.
+
+### Challenges
+
+One challenge was understanding Prisma’s requirement to define both sides of a relationship. A `Book` needs a `genreId` field and a `genre` relation field, while `Genre` needs a `books` field representing the related books.
+
+Another challenge was configuring the database connection safely. The real database URL must remain in `.env`, while `.env.example` should contain only placeholder values. This prevents sensitive credentials from being committed to GitHub.
+
+### What I would improve
+
+In a production version, I would add:
+
+- Validation for review ratings, such as restricting values from 1 to 5.
+- Authentication and authorization so only librarians can manage books and genres.
+- Pagination and filtering for large book catalogs.
+- More detailed error handling and API response models.
+- Automated integration tests using a temporary PostgreSQL database.
+
+Overall, this assignment strengthened my understanding of relational data modeling, migrations, seeding, environment configuration, and the importance of designing relationships before writing application features.
