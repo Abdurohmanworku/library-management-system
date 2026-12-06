@@ -1,270 +1,103 @@
-import { PrismaClient, Role } from "@prisma/client";
+import { PrismaClient, Role } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
-const genres = [
-  { name: "Fantasy", slug: "fantasy" },
-  { name: "Science Fiction", slug: "science-fiction" },
-  { name: "Mystery", slug: "mystery" },
-  { name: "Non-fiction", slug: "non-fiction" },
-  { name: "Historical Fiction", slug: "historical-fiction" },
-];
-
-type SeedBook = {
-  title: string;
-  author: string;
-  isbn?: string;
-  publishedAt?: string;
-  description?: string;
-  genreSlug: string;
+const catalog: Record<
+  string,
+  {
+    description: string;
+    books: { title: string; author: string; isbn: string; year: number; copies: number; description: string }[];
+  }
+> = {
+  'Science Fiction': {
+    description: 'Speculative stories about science, technology and the future.',
+    books: [
+      { title: 'Dune', author: 'Frank Herbert', isbn: '9780441013593', year: 1965, copies: 4, description: 'A desert planet, a prophecy and the politics of spice.' },
+      { title: 'Neuromancer', author: 'William Gibson', isbn: '9780441569595', year: 1984, copies: 2, description: 'The novel that defined cyberpunk.' },
+      { title: 'Foundation', author: 'Isaac Asimov', isbn: '9780553293357', year: 1951, copies: 3, description: 'A mathematician predicts the fall of a galactic empire.' },
+      { title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin', isbn: '9780441478125', year: 1969, copies: 2, description: 'An envoy visits a world without fixed gender.' },
+      { title: 'Snow Crash', author: 'Neal Stephenson', isbn: '9780553380958', year: 1992, copies: 3, description: 'A pizza-delivering hacker meets the metaverse.' },
+    ],
+  },
+  Mystery: {
+    description: 'Crime, detection and suspense.',
+    books: [
+      { title: 'Murder on the Orient Express', author: 'Agatha Christie', isbn: '9780062693662', year: 1934, copies: 3, description: 'Hercule Poirot investigates a murder on a snowbound train.' },
+      { title: 'The Hound of the Baskervilles', author: 'Arthur Conan Doyle', isbn: '9780486282145', year: 1902, copies: 2, description: 'Sherlock Holmes confronts a legendary spectral hound.' },
+      { title: 'Gone Girl', author: 'Gillian Flynn', isbn: '9780307588371', year: 2012, copies: 4, description: 'A wife disappears and her husband becomes the suspect.' },
+      { title: 'The Girl with the Dragon Tattoo', author: 'Stieg Larsson', isbn: '9780307949486', year: 2005, copies: 2, description: 'A journalist and a hacker unravel a decades-old disappearance.' },
+      { title: 'And Then There Were None', author: 'Agatha Christie', isbn: '9780062073488', year: 1939, copies: 3, description: 'Ten strangers on an island, and one by one they die.' },
+    ],
+  },
+  Fantasy: {
+    description: 'Magic, quests and imagined worlds.',
+    books: [
+      { title: 'The Hobbit', author: 'J.R.R. Tolkien', isbn: '9780547928227', year: 1937, copies: 5, description: 'Bilbo Baggins joins a company of dwarves to reclaim a treasure.' },
+      { title: 'A Wizard of Earthsea', author: 'Ursula K. Le Guin', isbn: '9780547773742', year: 1968, copies: 2, description: 'A young mage must face the shadow he unleashed.' },
+      { title: 'The Name of the Wind', author: 'Patrick Rothfuss', isbn: '9780756404741', year: 2007, copies: 3, description: 'The legendary Kvothe tells his own story.' },
+      { title: 'Mistborn: The Final Empire', author: 'Brandon Sanderson', isbn: '9780765311788', year: 2006, copies: 3, description: 'A heist crew plots to overthrow an immortal tyrant.' },
+    ],
+  },
+  'Non-Fiction': {
+    description: 'History, science and true stories.',
+    books: [
+      { title: 'Sapiens', author: 'Yuval Noah Harari', isbn: '9780062316110', year: 2011, copies: 4, description: 'A brief history of humankind.' },
+      { title: 'Educated', author: 'Tara Westover', isbn: '9780399590504', year: 2018, copies: 2, description: 'A memoir of growing up off-grid and finding education.' },
+      { title: 'A Brief History of Time', author: 'Stephen Hawking', isbn: '9780553380163', year: 1988, copies: 3, description: 'Cosmology for the general reader.' },
+      { title: 'The Immortal Life of Henrietta Lacks', author: 'Rebecca Skloot', isbn: '9781400052189', year: 2010, copies: 2, description: 'The story behind the HeLa cells.' },
+    ],
+  },
 };
 
-const books: SeedBook[] = [
-  {
-    title: "The Hobbit",
-    author: "J.R.R. Tolkien",
-    isbn: "9780547928227",
-    publishedAt: "1937-09-21",
-    description:
-      "Bilbo Baggins joins a company of dwarves on a journey to reclaim their mountain home.",
-    genreSlug: "fantasy",
-  },
-  {
-    title: "A Game of Thrones",
-    author: "George R. R. Martin",
-    isbn: "9780553103540",
-    publishedAt: "1996-08-06",
-    description:
-      "Noble families compete for power in the fictional continent of Westeros.",
-    genreSlug: "fantasy",
-  },
-  {
-    title: "The Name of the Wind",
-    author: "Patrick Rothfuss",
-    isbn: "9780756404741",
-    publishedAt: "2007-03-27",
-    description:
-      "A legendary musician and magician recounts the story of his rise from orphan to hero.",
-    genreSlug: "fantasy",
-  },
-  {
-    title: "Dune",
-    author: "Frank Herbert",
-    isbn: "9780441013593",
-    publishedAt: "1965-08-01",
-    description:
-      "On the desert planet Arrakis, political intrigue surrounds the most valuable substance in the universe.",
-    genreSlug: "science-fiction",
-  },
-  {
-    title: "The Martian",
-    author: "Andy Weir",
-    isbn: "9780553418026",
-    publishedAt: "2014-02-11",
-    description:
-      "An astronaut stranded on Mars must use science and ingenuity to survive.",
-    genreSlug: "science-fiction",
-  },
-  {
-    title: "Neuromancer",
-    author: "William Gibson",
-    isbn: "9780441569595",
-    publishedAt: "1984-07-01",
-    description:
-      "A washed-up computer hacker is hired for one last job in a cyberpunk future.",
-    genreSlug: "science-fiction",
-  },
-  {
-    title: "Project Hail Mary",
-    author: "Andy Weir",
-    isbn: "9780593135204",
-    publishedAt: "2021-05-04",
-    description:
-      "A lone astronaut must save Earth from an existential threat.",
-    genreSlug: "science-fiction",
-  },
-  {
-    title: "The Girl with the Dragon Tattoo",
-    author: "Stieg Larsson",
-    isbn: "9780307454546",
-    publishedAt: "2005-09-01",
-    description:
-      "A journalist and a hacker investigate a wealthy family's dark secrets.",
-    genreSlug: "mystery",
-  },
-  {
-    title: "Gone Girl",
-    author: "Gillian Flynn",
-    isbn: "9780307588364",
-    publishedAt: "2012-06-05",
-    description:
-      "A husband becomes the prime suspect after his wife disappears.",
-    genreSlug: "mystery",
-  },
-  {
-    title: "The Silent Patient",
-    author: "Alex Michaelides",
-    isbn: "9781250301697",
-    publishedAt: "2019-02-05",
-    description:
-      "A psychotherapist tries to understand why a woman stopped speaking after a violent crime.",
-    genreSlug: "mystery",
-  },
-  {
-    title: "Sapiens: A Brief History of Humankind",
-    author: "Yuval Noah Harari",
-    isbn: "9780062316097",
-    publishedAt: "2011-01-01",
-    description:
-      "An exploration of how humans came to dominate the planet.",
-    genreSlug: "non-fiction",
-  },
-  {
-    title: "Thinking, Fast and Slow",
-    author: "Daniel Kahneman",
-    isbn: "9780374533557",
-    publishedAt: "2011-10-25",
-    description:
-      "A study of the two systems that shape human judgment and decision-making.",
-    genreSlug: "non-fiction",
-  },
-  {
-    title: "The Body: A Guide for Occupants",
-    author: "Bill Bryson",
-    isbn: "9780385539215",
-    publishedAt: "2019-10-15",
-    description:
-      "An accessible tour of human anatomy, health, and biology.",
-    genreSlug: "non-fiction",
-  },
-  {
-    title: "The Book Thief",
-    author: "Markus Zusak",
-    isbn: "9780375842207",
-    publishedAt: "2005-09-01",
-    description:
-      "A young girl shares books and stories during Nazi Germany.",
-    genreSlug: "historical-fiction",
-  },
-  {
-    title: "All the Light We Cannot See",
-    author: "Anthony Doerr",
-    isbn: "9781476746586",
-    publishedAt: "2014-05-06",
-    description:
-      "The lives of a blind French girl and a German soldier intersect during World War II.",
-    genreSlug: "historical-fiction",
-  },
-  {
-    title: "The Nightingale",
-    author: "Kristin Hannah",
-    isbn: "9780312577460",
-    publishedAt: "2015-02-03",
-    description:
-      "Two sisters resist German occupation in France during World War II.",
-    genreSlug: "historical-fiction",
-  },
-];
-
 async function main() {
-  console.log("Seeding library data...");
-
-  const genreBySlug = new Map<string, number>();
-
-  for (const genre of genres) {
-    const createdGenre = await prisma.genre.upsert({
-      where: { slug: genre.slug },
-      update: { name: genre.name },
-      create: genre,
-    });
-
-    genreBySlug.set(genre.slug, createdGenre.id);
+  // upsert keeps the seed idempotent: safe to run repeatedly
+  // Demo accounts. Password for both: Password123!
+  const passwordHash = await bcrypt.hash('Password123!', 10);
+  const users = [
+    { email: 'librarian@library.test', name: 'Lena Librarian', role: Role.LIBRARIAN, password: passwordHash },
+    { email: 'patron@library.test', name: 'Paul Patron', role: Role.MEMBER, password: passwordHash },
+  ];
+  const createdUsers = [];
+  for (const u of users) {
+    createdUsers.push(
+      await prisma.user.upsert({ where: { email: u.email }, update: {}, create: u }),
+    );
   }
 
-  for (const book of books) {
-    const genreId = genreBySlug.get(book.genreSlug);
+  let bookCount = 0;
+  for (const [name, { description, books }] of Object.entries(catalog)) {
+    const genre = await prisma.genre.upsert({
+      where: { name },
+      update: { description },
+      create: { name, description },
+    });
 
-    if (!genreId) {
-      throw new Error(`Missing genre: ${book.genreSlug}`);
+    for (const b of books) {
+      const book = await prisma.book.upsert({
+        where: { isbn: b.isbn },
+        update: {},
+        create: {
+          title: b.title,
+          author: b.author,
+          isbn: b.isbn,
+          description: b.description,
+          publishedYear: b.year,
+          totalCopies: b.copies,
+          availableCopies: b.copies,
+          genreId: genre.id,
+        },
+      });
+      bookCount++;
     }
-
-    await prisma.book.upsert({
-      where: {
-        isbn: book.isbn ?? "",
-      },
-      update: {
-        title: book.title,
-        author: book.author,
-        publishedAt: book.publishedAt ? new Date(book.publishedAt) : null,
-        description: book.description ?? null,
-        genreId,
-      },
-      create: {
-        title: book.title,
-        author: book.author,
-        isbn: book.isbn,
-        publishedAt: book.publishedAt ? new Date(book.publishedAt) : null,
-        description: book.description,
-        genreId,
-      },
-    });
   }
 
-  const librarian = await prisma.user.upsert({
-    where: { email: "librarian@library.test" },
-    update: {},
-    create: {
-      email: "librarian@library.test",
-      name: "Library Librarian",
-      role: Role.LIBRARIAN,
-    },
-  });
-
-  const patron = await prisma.user.upsert({
-    where: { email: "patron@library.test" },
-    update: {},
-    create: {
-      email: "patron@library.test",
-      name: "Example Patron",
-      role: Role.PATRON,
-    },
-  });
-
-  const dune = await prisma.book.findUniqueOrThrow({
-    where: { isbn: "9780441013593" },
-  });
-
-  await prisma.review.upsert({
-    where: {
-      bookId_userId: {
-        bookId: dune.id,
-        userId: patron.id,
-      },
-    },
-    update: {
-      rating: 5,
-      comment:
-        "A foundational science-fiction novel with an unforgettable setting.",
-    },
-    create: {
-      bookId: dune.id,
-      userId: patron.id,
-      rating: 5,
-      comment:
-        "A foundational science-fiction novel with an unforgettable setting.",
-    },
-  });
-
-  console.log(`Seeded ${books.length} books across ${genres.length} genres.`);
-  console.log(`Created users: ${librarian.email}, ${patron.email}`);
+  console.log(`Seeded ${Object.keys(catalog).length} genres, ${bookCount} books, ${users.length} users.`);
 }
 
 main()
-  .then(async () => {
-    await prisma.$disconnect();
-  })
-  .catch(async (error) => {
-    console.error(error);
-    await prisma.$disconnect();
+  .catch((e) => {
+    console.error(e);
     process.exit(1);
-  });
+  })
+  .finally(() => prisma.$disconnect());

@@ -16,6 +16,7 @@ model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
   name      String
+  password  String // bcrypt hash, never plain text
   role      Role     @default(PATRON)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -24,23 +25,24 @@ model User {
 }
 
 model Genre {
-  id   Int    @id @default(autoincrement())
-  name String @unique
-  slug String @unique
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  description String?
 
   books Book[]
 }
 
 model Book {
-  id          Int       @id @default(autoincrement())
-  title       String
-  author      String
-  isbn        String?   @unique
-  publishedAt DateTime?
-  description String?
-  coverUrl    String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id              Int      @id @default(autoincrement())
+  title           String
+  author          String
+  isbn            String   @unique
+  description     String?
+  publishedYear   Int?
+  totalCopies     Int      @default(1)
+  availableCopies Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   genreId Int
   genre   Genre @relation(fields: [genreId], references: [id], onDelete: Restrict)
@@ -48,23 +50,21 @@ model Book {
   reviews Review[]
 
   @@index([genreId])
-  @@index([title])
 }
 
+// Stretch: Review links a User to a Book (many-to-many with extra fields)
 model Review {
   id        Int      @id @default(autoincrement())
-  rating    Int
+  rating    Int // 1-5, validated in the service/DTO layer
   comment   String?
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 
   bookId Int
-  book   Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
-
   userId Int
+  book   Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([bookId, userId])
+  @@unique([bookId, userId]) // one review per user per book
   @@index([bookId])
   @@index([userId])
 }
