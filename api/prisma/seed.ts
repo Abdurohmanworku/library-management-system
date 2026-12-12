@@ -56,7 +56,7 @@ async function main() {
   const passwordHash = await bcrypt.hash('Password123!', 10);
   const users = [
     { email: 'librarian@library.test', name: 'Lena Librarian', role: Role.LIBRARIAN, password: passwordHash },
-    { email: 'patron@library.test', name: 'Paul Patron', role: Role.MEMBER, password: passwordHash },
+    { email: 'patron@library.test', name: 'Paul Patron', role: Role.PATRON, password: passwordHash },
   ];
   const createdUsers = [];
   for (const u of users) {
@@ -65,7 +65,19 @@ async function main() {
     );
   }
 
+  const spaces = [
+    { name: 'Study Room A', capacity: 4, description: 'Quiet room with a whiteboard.' },
+    { name: 'Study Room B', capacity: 4, description: 'Quiet room near the windows.' },
+    { name: 'Group Meeting Room', capacity: 10, description: 'Projector and conference table.' },
+    { name: 'Quiet Reading Zone', capacity: 20, description: 'Silent shared reading area.' },
+    { name: 'Computer Lab', capacity: 12, description: 'Workstations with internet access.' },
+  ];
+  for (const space of spaces) {
+    await prisma.space.upsert({ where: { name: space.name }, update: {}, create: space });
+  }
+
   let bookCount = 0;
+  const firstBookIds: number[] = [];
   for (const [name, { description, books }] of Object.entries(catalog)) {
     const genre = await prisma.genre.upsert({
       where: { name },
@@ -88,9 +100,18 @@ async function main() {
           genreId: genre.id,
         },
       });
+      if (bookCount === 0 || firstBookIds.length < 2) firstBookIds.push(book.id);
       bookCount++;
     }
   }
+
+  // Stretch: a couple of sample reviews
+  const patron = createdUsers[1];
+  await prisma.review.upsert({
+    where: { bookId_userId: { bookId: firstBookIds[0], userId: patron.id } },
+    update: {},
+    create: { bookId: firstBookIds[0], userId: patron.id, rating: 5, comment: 'A masterpiece.' },
+  });
 
   console.log(`Seeded ${Object.keys(catalog).length} genres, ${bookCount} books, ${users.length} users.`);
 }

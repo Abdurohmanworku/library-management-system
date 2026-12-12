@@ -1,17 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { apiRequest } from '../api.js';
+import StatusBadge from '../components/StatusBadge.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { formatDateTime, formatTime } from '../format.js';
 
-const SPACES = [
-  'Study Room A (4 seats)',
-  'Study Room B (4 seats)',
-  'Group Meeting Room (10 seats)',
-  'Quiet Reading Zone',
-  'Computer Lab',
-];
 const OPEN = '08:00';
 const CLOSE = '20:00';
 const MAX_MINUTES = 4 * 60;
-
 const EMPTY = { space: '', date: '', startTime: '', endTime: '' };
 
 const toMinutes = (t) => {
@@ -19,14 +14,14 @@ const toMinutes = (t) => {
   return h * 60 + m;
 };
 
-// Local (not UTC) YYYY-MM-DD, so "today" is correct in every timezone
+// Local (not UTC) YYYY-MM-DD, so "today" is right in every timezone
 function todayLocal() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function validate({ space, date, startTime, endTime }, existing) {
+function validate({ space, date, startTime, endTime }) {
   const errors = {};
   if (!space) errors.space = 'Choose a space.';
   if (!date) errors.date = 'Pick a date.';
@@ -42,57 +37,99 @@ function validate({ space, date, startTime, endTime }, existing) {
     errors.endTime = 'Bookings are limited to 4 hours.';
   }
 
-  if (Object.keys(errors).length === 0) {
-    const clash = existing.some(
-      (b) => b.space === space && b.date === date && startTime < b.endTime && endTime > b.startTime,
-    );
-    if (clash) errors.space = 'You already have this space booked at an overlapping time.';
+  if (!errors.date && !errors.startTime && date && startTime && new Date(`${date}T${startTime}`) <= new Date()) {
+    errors.startTime = 'The start time must be in the future.';
   }
   return errors;
 }
 
-function loadBookings(key) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) ?? '[]');
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function SpaceBookingPage() {
-  const { user } = useAuth();
-  const storageKey = `bookings:user:${user.id}`;
+  const { token } = useAuth();
+
+  const [spaces, setSpaces] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
-  const [bookings, setBookings] = useState(() => loadBookings(storageKey));
+
+  const loadBookings = useCallback(
+    (signal) => apiRequest('GET', '/bookings/mine', { token, signal }).then(setBookings),
+    [token],
+  );
 
   useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(bookings));
-  }, [bookings, storageKey]);
+    const controller = new AbortController();
+    Promise.all([
+      apiRequest('GET', '/spaces', { signal: controller.signal }).then(setSpaces),
+      loadBookings(controller.signal),
+    ])
+      .then(() => setLoading(false))
+      .catch((err) => {
+        if (err.name === 'AbortError') return;
+        setLoadError(err.message);
+        setLoading(false);
+      });
+    return () => controller.abort();
+  }, [loadBookings]);
 
   const handleChange = (e) => {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
     setConfirmation(null);
+    setSubmitError(null);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const found = validate(form, bookings);
+    const found = validate(form);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
-    const booking = { id: Date.now().toString(36), ...form };
-    setBookings((list) =>
-      [...list, booking].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime)),
-    );
-    setConfirmation(booking);
-    setForm(EMPTY);
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      // Local date + time -> ISO timestamp, so the server knows the exact moment
+      const booking = await apiRequest('POST', '/bookings', {
+        token,
+        body: {
+          spaceId: Number(form.space),
+          startTime: new Date(`${form.date}T${form.startTime}`).toISOString(),
+          endTime: new Date(`${form.date}T${form.endTime}`).toISOString(),
+        },
+      });
+      setConfirmation(booking);
+      setForm(EMPTY);
+      await loadBookings();
+    } catch (err) {
+      // e.g. 409: someone already booked that slot
+      setSubmitError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const cancel = (id) => setBookings((list) => list.filter((b) => b.id !== id));
+  const cancel = async (id) => {
+    try {
+      await apiRequest('PATCH', `/bookings/${id}/cancel`, { token });
+      await loadBookings();
+    } catch (err) {
+      setSubmitError(err.message);
+    }
+  };
+
+  if (loading) return <p className="hint">Loading…</p>;
+  if (loadError) {
+    return (
+      <div className="state-box error" role="alert">
+        <h2>Could not load the booking page</h2>
+        <p>{loadError}. Is the API running?</p>
+      </div>
+    );
+  }
 
   return (
     <section>
@@ -107,9 +144,9 @@ export default function SpaceBookingPage() {
             Space
             <select name="space" value={form.space} onChange={handleChange} aria-invalid={Boolean(errors.space)}>
               <option value="">Select a space…</option>
-              {SPACES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
+              {spaces.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.capacity} seats)
                 </option>
               ))}
             </select>
@@ -135,20 +172,25 @@ export default function SpaceBookingPage() {
             </label>
           </div>
 
-          <button type="submit" className="btn-solid wide">
-            Book space
+          <button type="submit" className="btn-solid wide" disabled={submitting}>
+            {submitting ? 'Booking…' : 'Book space'}
           </button>
 
+          {submitError && (
+            <p className="form-error" role="alert">
+              {submitError}
+            </p>
+          )}
           {confirmation && (
             <p className="form-success" role="status">
-              Booked {confirmation.space} on {confirmation.date}, {confirmation.startTime}–{confirmation.endTime}.
+              Booked {confirmation.space.name}, {formatDateTime(confirmation.startTime)} –{' '}
+              {formatTime(confirmation.endTime)}.
             </p>
           )}
         </form>
 
         <div>
           <h2>My bookings</h2>
-          <p className="hint">Saved on this device until the booking API is connected.</p>
           {bookings.length === 0 ? (
             <p className="hint">No bookings yet.</p>
           ) : (
@@ -156,14 +198,16 @@ export default function SpaceBookingPage() {
               {bookings.map((b) => (
                 <li key={b.id} className="list-item">
                   <div>
-                    <strong>{b.space}</strong>
+                    <strong>{b.space.name}</strong> <StatusBadge status={b.status} />
                     <p className="author">
-                      {b.date} · {b.startTime}–{b.endTime}
+                      {formatDateTime(b.startTime)} – {formatTime(b.endTime)}
                     </p>
                   </div>
-                  <button type="button" className="btn-outline danger" onClick={() => cancel(b.id)}>
-                    Cancel
-                  </button>
+                  {b.status === 'CONFIRMED' && new Date(b.endTime) > new Date() && (
+                    <button type="button" className="btn-outline danger" onClick={() => cancel(b.id)}>
+                      Cancel
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

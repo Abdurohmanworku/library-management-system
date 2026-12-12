@@ -12,6 +12,19 @@ enum Role {
   LIBRARIAN
 }
 
+// PENDING -> APPROVED (checked out) -> RETURNED, or PENDING -> REJECTED
+enum BorrowStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RETURNED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
@@ -21,7 +34,9 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  reviews Review[]
+  reviews        Review[]
+  borrowRequests BorrowRequest[]
+  bookings       Booking[]
 }
 
 model Genre {
@@ -47,7 +62,8 @@ model Book {
   genreId Int
   genre   Genre @relation(fields: [genreId], references: [id], onDelete: Restrict)
 
-  reviews Review[]
+  reviews        Review[]
+  borrowRequests BorrowRequest[]
 
   @@index([genreId])
 }
@@ -66,5 +82,54 @@ model Review {
 
   @@unique([bookId, userId]) // one review per user per book
   @@index([bookId])
+  @@index([userId])
+}
+
+// One row per book requested, so each loan has its own due date and fine.
+model BorrowRequest {
+  id          Int          @id @default(autoincrement())
+  status      BorrowStatus @default(PENDING)
+  requestedAt DateTime     @default(now())
+  approvedAt  DateTime?
+  dueDate     DateTime?
+  returnedAt  DateTime?
+  fineAmount  Decimal      @default(0) @db.Decimal(8, 2)
+
+  userId Int
+  bookId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Restrict: a book with loan history cannot be deleted
+  book   Book @relation(fields: [bookId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([bookId])
+  @@index([status])
+}
+
+model Space {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  capacity    Int
+  description String?
+  isActive    Boolean @default(true)
+
+  bookings Booking[]
+}
+
+model Booking {
+  id        Int           @id @default(autoincrement())
+  status    BookingStatus @default(CONFIRMED)
+  startTime DateTime
+  endTime   DateTime
+  purpose   String?
+  createdAt DateTime      @default(now())
+
+  spaceId Int
+  userId  Int
+  space   Space @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Speeds up the overlap check (same space, overlapping time range)
+  @@index([spaceId, startTime, endTime])
   @@index([userId])
 }
