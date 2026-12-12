@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import AddToListButton from './AddToListButton.jsx';
 
 export default function BookCard({ book }) {
   const available = book.availableCopies > 0;
@@ -18,6 +19,10 @@ export default function BookCard({ book }) {
           </p>
         </div>
       </Link>
+      {/* Kept outside the Link: a button inside a link is invalid HTML */}
+      <div className="card-actions">
+        <AddToListButton book={book} />
+      </div>
     </article>
   );
 }

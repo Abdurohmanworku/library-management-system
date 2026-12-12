@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getJson } from '../api.js';
+import AddToListButton from '../components/AddToListButton.jsx';
 
 export default function BookDetail() {
   const { id } = useParams();
@@ -70,6 +71,8 @@ export default function BookDetail() {
                 ? `${book.availableCopies} of ${book.totalCopies} copies available`
                 : `All ${book.totalCopies} copies are checked out`}
             </p>
+
+            <AddToListButton book={book} />
 
             {book.description && <p className="description">{book.description}</p>}
 
