@@ -9,9 +9,15 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.UpdateBorrowRequestDto = void 0;
-const client_1 = require("@prisma/client");
+exports.UpdateBorrowRequestDto = exports.BorrowStatus = void 0;
 const class_validator_1 = require("class-validator");
+var BorrowStatus;
+(function (BorrowStatus) {
+    BorrowStatus["PENDING"] = "PENDING";
+    BorrowStatus["APPROVED"] = "APPROVED";
+    BorrowStatus["REJECTED"] = "REJECTED";
+    BorrowStatus["RETURNED"] = "RETURNED";
+})(BorrowStatus || (exports.BorrowStatus = BorrowStatus = {}));
 class UpdateBorrowRequestDto {
     status;
     dueDate;
@@ -19,7 +25,7 @@ class UpdateBorrowRequestDto {
 }
 exports.UpdateBorrowRequestDto = UpdateBorrowRequestDto;
 __decorate([
-    (0, class_validator_1.IsEnum)(client_1.BorrowStatus),
+    (0, class_validator_1.IsEnum)(BorrowStatus),
     __metadata("design:type", String)
 ], UpdateBorrowRequestDto.prototype, "status", void 0);
 __decorate([

@@ -1,8 +1,22 @@
 import {
   Body, Controller, Get, Param, ParseEnumPipe, ParseIntPipe, Patch, Post, Query, Req, UseGuards,
 } from '@nestjs/common';
-import { BorrowStatus, Role } from '@prisma/client';
-import type { AuthRequest } from '../auth/auth-request.interface';
+import { Role } from '@prisma/client';
+
+// Keep request statuses local until Prisma exposes a matching generated enum.
+enum BorrowStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  RETURNED = 'RETURNED',
+}
+
+interface AuthRequest {
+  user: {
+    id: number;
+  };
+}
+
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';

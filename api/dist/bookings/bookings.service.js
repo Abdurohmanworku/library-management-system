@@ -30,15 +30,17 @@ let BookingsService = class BookingsService {
         if (end.getTime() - start.getTime() > MAX_BOOKING_MS) {
             throw new common_1.BadRequestException('Bookings are limited to 4 hours');
         }
-        const space = await this.prisma.space.findUnique({ where: { id: dto.spaceId } });
+        const prisma = this.prisma;
+        const space = await prisma.space.findUnique({ where: { id: dto.spaceId } });
         if (!space || !space.isActive)
             throw new common_1.NotFoundException(`Space ${dto.spaceId} not found`);
         try {
             return await this.prisma.$transaction(async (tx) => {
-                const conflict = await tx.booking.findFirst({
+                const db = tx;
+                const conflict = await db.booking.findFirst({
                     where: {
                         spaceId: dto.spaceId,
-                        status: client_1.BookingStatus.CONFIRMED,
+                        status: 'CONFIRMED',
                         startTime: { lt: end },
                         endTime: { gt: start },
                     },
@@ -46,7 +48,7 @@ let BookingsService = class BookingsService {
                 if (conflict) {
                     throw new common_1.ConflictException(`${space.name} is already booked from ${conflict.startTime.toISOString()} to ${conflict.endTime.toISOString()}`);
                 }
-                return tx.booking.create({
+                return db.booking.create({
                     data: { spaceId: dto.spaceId, userId, startTime: start, endTime: end, purpose: dto.purpose },
                     include: { space: SPACE_SELECT },
                 });
@@ -84,12 +86,12 @@ let BookingsService = class BookingsService {
         if (booking.userId !== user.id && user.role !== client_1.Role.LIBRARIAN) {
             throw new common_1.ForbiddenException('You can only cancel your own bookings');
         }
-        if (booking.status === client_1.BookingStatus.CANCELLED) {
+        if (booking.status === 'CANCELLED') {
             throw new common_1.BadRequestException('This booking is already cancelled');
         }
         return this.prisma.booking.update({
             where: { id },
-            data: { status: client_1.BookingStatus.CANCELLED },
+            data: { status: 'CANCELLED' },
             include: { space: SPACE_SELECT },
         });
     }

@@ -12,14 +12,20 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.BorrowRequestsService = void 0;
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
-const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../prisma/prisma.service");
 const fine_calculator_1 = require("./fine-calculator");
+var BorrowStatus;
+(function (BorrowStatus) {
+    BorrowStatus["PENDING"] = "PENDING";
+    BorrowStatus["APPROVED"] = "APPROVED";
+    BorrowStatus["REJECTED"] = "REJECTED";
+    BorrowStatus["RETURNED"] = "RETURNED";
+})(BorrowStatus || (BorrowStatus = {}));
 const ALLOWED_TRANSITIONS = {
-    [client_1.BorrowStatus.PENDING]: [client_1.BorrowStatus.APPROVED, client_1.BorrowStatus.REJECTED],
-    [client_1.BorrowStatus.APPROVED]: [client_1.BorrowStatus.RETURNED],
-    [client_1.BorrowStatus.REJECTED]: [],
-    [client_1.BorrowStatus.RETURNED]: [],
+    [BorrowStatus.PENDING]: [BorrowStatus.APPROVED, BorrowStatus.REJECTED],
+    [BorrowStatus.APPROVED]: [BorrowStatus.RETURNED],
+    [BorrowStatus.REJECTED]: [],
+    [BorrowStatus.RETURNED]: [],
 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ADMIN_INCLUDE = {
@@ -53,7 +59,7 @@ let BorrowRequestsService = class BorrowRequestsService {
             where: {
                 userId,
                 bookId: { in: bookIds },
-                status: { in: [client_1.BorrowStatus.PENDING, client_1.BorrowStatus.APPROVED] },
+                status: { in: [BorrowStatus.PENDING, BorrowStatus.APPROVED] },
             },
             include: { book: { select: { title: true } } },
         });
@@ -85,19 +91,20 @@ let BorrowRequestsService = class BorrowRequestsService {
         const request = await this.prisma.borrowRequest.findUnique({ where: { id } });
         if (!request)
             throw new common_1.NotFoundException(`Borrow request ${id} not found`);
-        if (!ALLOWED_TRANSITIONS[request.status].includes(dto.status)) {
+        const currentStatus = request.status;
+        if (!ALLOWED_TRANSITIONS[currentStatus]?.includes(dto.status)) {
             throw new common_1.BadRequestException(`Cannot change a ${request.status} request to ${dto.status}`);
         }
-        if (dto.dueDate && dto.status !== client_1.BorrowStatus.APPROVED) {
+        if (dto.dueDate && dto.status !== BorrowStatus.APPROVED) {
             throw new common_1.BadRequestException('dueDate can only be set when approving a request');
         }
-        if (dto.returnedAt && dto.status !== client_1.BorrowStatus.RETURNED) {
+        if (dto.returnedAt && dto.status !== BorrowStatus.RETURNED) {
             throw new common_1.BadRequestException('returnedAt can only be set when marking a request returned');
         }
         switch (dto.status) {
-            case client_1.BorrowStatus.APPROVED:
+            case BorrowStatus.APPROVED:
                 return this.approve(request.id, request.bookId, dto);
-            case client_1.BorrowStatus.RETURNED:
+            case BorrowStatus.RETURNED:
                 return this.markReturned(request, dto);
             default:
                 return this.prisma.borrowRequest.update({
@@ -121,7 +128,7 @@ let BorrowRequestsService = class BorrowRequestsService {
                 throw new common_1.ConflictException('No copies of this book are available');
             return tx.borrowRequest.update({
                 where: { id },
-                data: { status: client_1.BorrowStatus.APPROVED, approvedAt: now, dueDate },
+                data: { status: BorrowStatus.APPROVED, approvedAt: now, dueDate },
                 include: ADMIN_INCLUDE,
             });
         });
@@ -142,7 +149,7 @@ let BorrowRequestsService = class BorrowRequestsService {
             });
             return tx.borrowRequest.update({
                 where: { id: request.id },
-                data: { status: client_1.BorrowStatus.RETURNED, returnedAt, fineAmount },
+                data: { status: BorrowStatus.RETURNED, returnedAt, fineAmount },
                 include: ADMIN_INCLUDE,
             });
         });

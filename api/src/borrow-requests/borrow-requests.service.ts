@@ -5,13 +5,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { BorrowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBorrowRequestDto } from './dto/create-borrow-request.dto';
 import { UpdateBorrowRequestDto } from './dto/update-borrow-request.dto';
 import { calculateFine } from './fine-calculator';
 
 // Which status changes are legal. Anything else is rejected.
+enum BorrowStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  RETURNED = 'RETURNED',
+}
+
 const ALLOWED_TRANSITIONS: Record<BorrowStatus, BorrowStatus[]> = {
   [BorrowStatus.PENDING]: [BorrowStatus.APPROVED, BorrowStatus.REJECTED],
   [BorrowStatus.APPROVED]: [BorrowStatus.RETURNED],
@@ -58,7 +64,7 @@ export class BorrowRequestsService {
     }
 
     // A patron can't have two open requests for the same book
-    const open = await this.prisma.borrowRequest.findMany({
+    const open = await (this.prisma as any).borrowRequest.findMany({
       where: {
         userId,
         bookId: { in: bookIds },
@@ -67,14 +73,14 @@ export class BorrowRequestsService {
       include: { book: { select: { title: true } } },
     });
     if (open.length > 0) {
-      const titles = open.map((r) => r.book.title).join(', ');
+      const titles = open.map((r: { book: { title: string } }) => r.book.title).join(', ');
       throw new ConflictException(`You already have an open request for: ${titles}`);
     }
 
     // All-or-nothing: either every book is requested or none
     return this.prisma.$transaction(
       bookIds.map((bookId) =>
-        this.prisma.borrowRequest.create({
+        (this.prisma as any).borrowRequest.create({
           data: { userId, bookId },
           include: { book: { select: { id: true, title: true, author: true } } },
         }),
@@ -83,7 +89,7 @@ export class BorrowRequestsService {
   }
 
   findMine(userId: number) {
-    return this.prisma.borrowRequest.findMany({
+    return (this.prisma as any).borrowRequest.findMany({
       where: { userId },
       orderBy: { requestedAt: 'desc' },
       include: { book: { select: { id: true, title: true, author: true } } },
@@ -91,7 +97,7 @@ export class BorrowRequestsService {
   }
 
   findAll(status?: BorrowStatus) {
-    return this.prisma.borrowRequest.findMany({
+    return (this.prisma as any).borrowRequest.findMany({
       where: status ? { status } : {},
       orderBy: { requestedAt: 'desc' },
       take: 200,
@@ -100,10 +106,11 @@ export class BorrowRequestsService {
   }
 
   async update(id: number, dto: UpdateBorrowRequestDto) {
-    const request = await this.prisma.borrowRequest.findUnique({ where: { id } });
+    const request = await (this.prisma as any).borrowRequest.findUnique({ where: { id } });
     if (!request) throw new NotFoundException(`Borrow request ${id} not found`);
 
-    if (!ALLOWED_TRANSITIONS[request.status].includes(dto.status)) {
+    const currentStatus = request.status as BorrowStatus;
+    if (!ALLOWED_TRANSITIONS[currentStatus]?.includes(dto.status)) {
       throw new BadRequestException(`Cannot change a ${request.status} request to ${dto.status}`);
     }
     if (dto.dueDate && dto.status !== BorrowStatus.APPROVED) {
@@ -119,7 +126,7 @@ export class BorrowRequestsService {
       case BorrowStatus.RETURNED:
         return this.markReturned(request, dto);
       default:
-        return this.prisma.borrowRequest.update({
+        return (this.prisma as any).borrowRequest.update({
           where: { id },
           data: { status: dto.status },
           include: ADMIN_INCLUDE,
@@ -141,7 +148,7 @@ export class BorrowRequestsService {
       });
       if (taken.count === 0) throw new ConflictException('No copies of this book are available');
 
-      return tx.borrowRequest.update({
+      return (tx as any).borrowRequest.update({
         where: { id },
         data: { status: BorrowStatus.APPROVED, approvedAt: now, dueDate },
         include: ADMIN_INCLUDE,
@@ -168,7 +175,7 @@ export class BorrowRequestsService {
         where: { id: request.bookId },
         data: { availableCopies: { increment: 1 } },
       });
-      return tx.borrowRequest.update({
+      return (tx as any).borrowRequest.update({
         where: { id: request.id },
         data: { status: BorrowStatus.RETURNED, returnedAt, fineAmount },
         include: ADMIN_INCLUDE,

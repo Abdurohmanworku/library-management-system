@@ -1,5 +1,11 @@
-import { BorrowStatus } from '@prisma/client';
 import { IsDateString, IsEnum, IsOptional } from 'class-validator';
+
+export enum BorrowStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  RETURNED = 'RETURNED',
+}
 
 export class UpdateBorrowRequestDto {
   @IsEnum(BorrowStatus)
