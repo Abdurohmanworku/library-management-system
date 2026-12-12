@@ -15,10 +15,10 @@ export declare class BorrowRequestsController {
     } & {
         id: number;
         status: import("@prisma/client").$Enums.BorrowStatus;
-        requestedAt: Date;
-        approvedAt: Date | null;
         dueDate: Date | null;
         returnedAt: Date | null;
+        requestedAt: Date;
+        approvedAt: Date | null;
         fineAmount: import("@prisma/client/runtime/library").Decimal;
         userId: number;
         bookId: number;
@@ -32,19 +32,19 @@ export declare class BorrowRequestsController {
     } & {
         id: number;
         status: import("@prisma/client").$Enums.BorrowStatus;
-        requestedAt: Date;
-        approvedAt: Date | null;
         dueDate: Date | null;
         returnedAt: Date | null;
+        requestedAt: Date;
+        approvedAt: Date | null;
         fineAmount: import("@prisma/client/runtime/library").Decimal;
         userId: number;
         bookId: number;
     })[]>;
     findAll(status?: BorrowStatus): import("@prisma/client").Prisma.PrismaPromise<({
         user: {
+            email: string;
             name: string;
             id: number;
-            email: string;
         };
         book: {
             id: number;
@@ -54,19 +54,19 @@ export declare class BorrowRequestsController {
     } & {
         id: number;
         status: import("@prisma/client").$Enums.BorrowStatus;
-        requestedAt: Date;
-        approvedAt: Date | null;
         dueDate: Date | null;
         returnedAt: Date | null;
+        requestedAt: Date;
+        approvedAt: Date | null;
         fineAmount: import("@prisma/client/runtime/library").Decimal;
         userId: number;
         bookId: number;
     })[]>;
     update(id: number, dto: UpdateBorrowRequestDto): Promise<{
         user: {
+            email: string;
             name: string;
             id: number;
-            email: string;
         };
         book: {
             id: number;
@@ -76,10 +76,10 @@ export declare class BorrowRequestsController {
     } & {
         id: number;
         status: import("@prisma/client").$Enums.BorrowStatus;
-        requestedAt: Date;
-        approvedAt: Date | null;
         dueDate: Date | null;
         returnedAt: Date | null;
+        requestedAt: Date;
+        approvedAt: Date | null;
         fineAmount: import("@prisma/client/runtime/library").Decimal;
         userId: number;
         bookId: number;

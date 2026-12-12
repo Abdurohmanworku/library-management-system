@@ -12,14 +12,14 @@ export declare class BookingsController {
             capacity: number;
         };
     } & {
+        createdAt: Date;
         id: number;
         status: import("@prisma/client").$Enums.BookingStatus;
         userId: number;
-        createdAt: Date;
+        spaceId: number;
         startTime: Date;
         endTime: Date;
         purpose: string | null;
-        spaceId: number;
     }>;
     findMine(req: AuthRequest): import("@prisma/client").Prisma.PrismaPromise<({
         space: {
@@ -28,20 +28,20 @@ export declare class BookingsController {
             capacity: number;
         };
     } & {
+        createdAt: Date;
         id: number;
         status: import("@prisma/client").$Enums.BookingStatus;
         userId: number;
-        createdAt: Date;
+        spaceId: number;
         startTime: Date;
         endTime: Date;
         purpose: string | null;
-        spaceId: number;
     })[]>;
     findAll(spaceId?: number, status?: BookingStatus): import("@prisma/client").Prisma.PrismaPromise<({
         user: {
+            email: string;
             name: string;
             id: number;
-            email: string;
         };
         space: {
             name: string;
@@ -49,14 +49,14 @@ export declare class BookingsController {
             capacity: number;
         };
     } & {
+        createdAt: Date;
         id: number;
         status: import("@prisma/client").$Enums.BookingStatus;
         userId: number;
-        createdAt: Date;
+        spaceId: number;
         startTime: Date;
         endTime: Date;
         purpose: string | null;
-        spaceId: number;
     })[]>;
     cancel(id: number, req: AuthRequest): Promise<{
         space: {
@@ -65,13 +65,13 @@ export declare class BookingsController {
             capacity: number;
         };
     } & {
+        createdAt: Date;
         id: number;
         status: import("@prisma/client").$Enums.BookingStatus;
         userId: number;
-        createdAt: Date;
+        spaceId: number;
         startTime: Date;
         endTime: Date;
         purpose: string | null;
-        spaceId: number;
     }>;
 }
