@@ -15,6 +15,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.BorrowRequestsController = void 0;
 const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
+var BorrowStatus;
+(function (BorrowStatus) {
+    BorrowStatus["PENDING"] = "PENDING";
+    BorrowStatus["APPROVED"] = "APPROVED";
+    BorrowStatus["REJECTED"] = "REJECTED";
+    BorrowStatus["RETURNED"] = "RETURNED";
+})(BorrowStatus || (BorrowStatus = {}));
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 const roles_decorator_1 = require("../auth/roles.decorator");
 const roles_guard_1 = require("../auth/roles.guard");
@@ -58,7 +65,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)(),
     (0, roles_decorator_1.Roles)(client_1.Role.LIBRARIAN),
-    __param(0, (0, common_1.Query)('status', new common_1.ParseEnumPipe(client_1.BorrowStatus, { optional: true }))),
+    __param(0, (0, common_1.Query)('status', new common_1.ParseEnumPipe(BorrowStatus, { optional: true }))),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)

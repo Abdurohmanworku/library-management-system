@@ -1,29 +1,28 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import { AppModule } from '../src/app.module';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+describe('App (e2e)', () => {
+  let app: INestApplication;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    app = moduleRef.createNestApplication();
     await app.init();
   });
+  afterAll(() => app.close());
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
-  });
+  it('GET / responds (the service is up)', () => request(app.getHttpServer()).get('/').expect(200));
 
-  afterEach(async () => {
-    await app.close();
+  it('unknown routes return 404', () => request(app.getHttpServer()).get('/does-not-exist').expect(404));
+
+  it('public catalog routes need no token', async () => {
+    await request(app.getHttpServer()).get('/books').expect(200);
+    await request(app.getHttpServer()).get('/genres').expect(200);
+    await request(app.getHttpServer()).get('/spaces').expect(200);
   });
 });

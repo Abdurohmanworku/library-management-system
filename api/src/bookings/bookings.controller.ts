@@ -1,7 +1,14 @@
 import {
   Body, Controller, Get, Param, ParseEnumPipe, ParseIntPipe, Patch, Post, Query, Req, UseGuards,
 } from '@nestjs/common';
-import { BookingStatus, Role } from '@prisma/client';
+import { Role } from '@prisma/client';
+
+const BookingStatus = {
+  CONFIRMED: 'CONFIRMED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];
 import type { AuthRequest } from '../auth/auth-request.interface';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';

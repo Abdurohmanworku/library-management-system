@@ -15,6 +15,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.BookingsController = void 0;
 const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
+const BookingStatus = {
+    CONFIRMED: 'CONFIRMED',
+    CANCELLED: 'CANCELLED',
+};
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 const roles_decorator_1 = require("../auth/roles.decorator");
 const roles_guard_1 = require("../auth/roles.guard");
@@ -58,7 +62,7 @@ __decorate([
     (0, common_1.Get)(),
     (0, roles_decorator_1.Roles)(client_1.Role.LIBRARIAN),
     __param(0, (0, common_1.Query)('spaceId', new common_1.ParseIntPipe({ optional: true }))),
-    __param(1, (0, common_1.Query)('status', new common_1.ParseEnumPipe(client_1.BookingStatus, { optional: true }))),
+    __param(1, (0, common_1.Query)('status', new common_1.ParseEnumPipe(BookingStatus, { optional: true }))),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Number, String]),
     __metadata("design:returntype", void 0)
