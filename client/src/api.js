@@ -7,41 +7,44 @@ function buildError(message, status) {
   return error;
 }
 
-// GET helper: throws a readable Error for non-2xx responses.
-export async function getJson(path, { signal } = {}) {
-  const res = await fetch(`${API_URL}${path}`, { signal });
-  if (!res.ok) {
-    throw buildError(
-      res.status === 404 ? 'Not found' : `Request failed (${res.status})`,
-      res.status,
-    );
-  }
-  return res.json();
-}
+// One request helper for everything: adds the JWT, parses JSON, and turns
+// NestJS error bodies into readable messages.
+export async function apiRequest(method, path, { token, body, signal } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
 
-// POST helper that also turns NestJS error bodies into friendly messages.
-export async function postJson(path, body) {
   let res;
   try {
     res = await fetch(`${API_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
-  } catch {
-    throw buildError('Cannot reach the server. Is the API running?', 0);
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    throw buildError('Cannot reach the server', 0);
   }
 
   const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    if (res.status === 429) {
-      throw buildError('Too many attempts. Please wait a minute and try again.', 429);
-    }
-    // Nest sends `message` as a string, or an array for validation errors
-    const message = Array.isArray(data?.message)
-      ? data.message.join('. ')
-      : (data?.message ?? `Request failed (${res.status})`);
-    throw buildError(message, res.status);
+  if (res.ok) return data;
+
+  if (res.status === 429) {
+    throw buildError('Too many attempts. Please wait a minute and try again.', 429);
   }
-  return data;
+  if (res.status === 401 && token) {
+    throw buildError('Your session has expired. Please log in again.', 401);
+  }
+  if (res.status === 403) {
+    throw buildError('You do not have permission to do that.', 403);
+  }
+  // Nest sends `message` as a string, or an array for validation errors
+  const message = Array.isArray(data?.message)
+    ? data.message.join('. ')
+    : (data?.message ?? `Request failed (${res.status})`);
+  throw buildError(message, res.status);
 }
+
+export const getJson = (path, options) => apiRequest('GET', path, options);
+export const postJson = (path, body, options) => apiRequest('POST', path, { ...options, body });

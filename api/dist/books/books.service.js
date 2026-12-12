@@ -90,7 +90,15 @@ let BooksService = class BooksService {
     }
     async remove(id) {
         await this.findOne(id);
-        return this.prisma.book.delete({ where: { id } });
+        try {
+            return await this.prisma.book.delete({ where: { id } });
+        }
+        catch (e) {
+            if (e instanceof client_1.Prisma.PrismaClientKnownRequestError && e.code === 'P2003') {
+                throw new common_1.ConflictException('Cannot delete a book that has borrow history');
+            }
+            throw e;
+        }
     }
     handleError(e) {
         if (e instanceof client_1.Prisma.PrismaClientKnownRequestError) {
