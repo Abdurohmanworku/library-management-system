@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { bearer, createTestApp, seedUser, tokenFor } from './helpers/create-test-app';
-import { FakePrisma } from './helpers/fake-prisma';
+import { bearer, createTestApp, seedUser, tokenFor } from './helpers/create-test-app.js';
+import { FakePrisma } from './helpers/fake-prisma.js';
 
 describe('Books: catalog queries and role protection (e2e)', () => {
   let app: INestApplication;

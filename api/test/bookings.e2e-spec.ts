@@ -1,11 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { bearer, createTestApp, hoursFromNow, seedUser, tokenFor } from './helpers/create-test-app';
-import { FakePrisma } from './helpers/fake-prisma';
 
 describe('Space bookings (e2e)', () => {
   let app: INestApplication;
-  let prisma: FakePrisma;
+  let prisma: any;
   let alice: string;
   let bob: string;
   let librarian: string;

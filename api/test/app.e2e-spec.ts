@@ -1,12 +1,18 @@
 import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { createTestApp } from './helpers/create-test-app';
+import { AppModule } from '../src/app.module';
 
 describe('App (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    ({ app } = await createTestApp());
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    await app.init();
   });
   afterAll(() => app.close());
 

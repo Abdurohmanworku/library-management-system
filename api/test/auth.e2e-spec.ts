@@ -1,11 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { bearer, createTestApp, seedUser, tokenFor } from './helpers/create-test-app';
-import { FakePrisma } from './helpers/fake-prisma';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
-  let prisma: FakePrisma;
+  let prisma: Awaited<ReturnType<typeof createTestApp>>['prisma'];
 
   beforeEach(async () => {
     ({ app, prisma } = await createTestApp());

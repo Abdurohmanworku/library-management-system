@@ -1,5 +1,11 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+enum BorrowStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  RETURNED = 'RETURNED',
+}
 import { PrismaService } from '../prisma/prisma.service';
 import { BorrowRequestsService } from './borrow-requests.service';
 
@@ -49,11 +55,11 @@ describe('BorrowRequestsService.create', () => {
 });
 
 describe('BorrowRequestsService.update', () => {
-  const pending = { id: 1, bookId: 5, status: 'PENDING', approvedAt: null, dueDate: null };
+  const pending = { id: 1, bookId: 5, status: BorrowStatus.PENDING, approvedAt: null, dueDate: null };
   const approved = {
     id: 1,
     bookId: 5,
-    status: 'APPROVED',
+    status: BorrowStatus.APPROVED,
     approvedAt: new Date('2026-01-01T10:00:00Z'),
     dueDate: new Date('2026-01-15T10:00:00Z'),
   };
@@ -61,19 +67,19 @@ describe('BorrowRequestsService.update', () => {
   it('404s for an unknown request', async () => {
     const { prisma, service } = setup();
     prisma.borrowRequest.findUnique.mockResolvedValue(null);
-    await expect(service.update(1, { status: 'APPROVED' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.update(1, { status: BorrowStatus.APPROVED })).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it.each([
-    ['RETURNED', 'APPROVED'],
-    ['REJECTED', 'APPROVED'],
-    ['PENDING', 'RETURNED'],
-    ['APPROVED', 'REJECTED'],
+  it.each<[BorrowStatus, BorrowStatus]>([
+    [BorrowStatus.RETURNED, BorrowStatus.APPROVED],
+    [BorrowStatus.REJECTED, BorrowStatus.APPROVED],
+    [BorrowStatus.PENDING, BorrowStatus.RETURNED],
+    [BorrowStatus.APPROVED, BorrowStatus.REJECTED],
   ])('blocks the illegal transition %s -> %s', async (from, to) => {
     const { prisma, service } = setup();
     prisma.borrowRequest.findUnique.mockResolvedValue({ ...pending, status: from });
     await expect(
-      service.update(1, { status: to as 'APPROVED' | 'REJECTED' | 'RETURNED' }),
+      service.update(1, { status: to }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -84,7 +90,7 @@ describe('BorrowRequestsService.update', () => {
     prisma.borrowRequest.update.mockImplementation(({ data }: { data: unknown }) => Promise.resolve(data));
 
     const before = Date.now();
-    const result = (await service.update(1, { status: 'APPROVED' })) as unknown as { dueDate: Date };
+    const result = (await service.update(1, { status: BorrowStatus.APPROVED })) as unknown as { dueDate: Date };
 
     expect(prisma.book.updateMany).toHaveBeenCalledWith({
       where: { id: 5, availableCopies: { gt: 0 } },
@@ -100,7 +106,7 @@ describe('BorrowRequestsService.update', () => {
     prisma.borrowRequest.findUnique.mockResolvedValue(pending);
     prisma.book.updateMany.mockResolvedValue({ count: 0 });
 
-    await expect(service.update(1, { status: 'APPROVED' })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.update(1, { status: BorrowStatus.APPROVED })).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.borrowRequest.update).not.toHaveBeenCalled();
   });
 
@@ -108,7 +114,7 @@ describe('BorrowRequestsService.update', () => {
     const { prisma, service } = setup();
     prisma.borrowRequest.findUnique.mockResolvedValue(pending);
     await expect(
-      service.update(1, { status: 'APPROVED', dueDate: '2000-01-01T00:00:00Z' }),
+      service.update(1, { status: BorrowStatus.APPROVED, dueDate: '2000-01-01T00:00:00Z' }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -119,7 +125,7 @@ describe('BorrowRequestsService.update', () => {
     prisma.book.update.mockResolvedValue({});
 
     // due 15 Jan, returned 18 Jan => 3 days late x 0.50 = 1.50
-    await service.update(1, { status: 'RETURNED', returnedAt: '2026-01-18T09:00:00Z' });
+    await service.update(1, { status: BorrowStatus.RETURNED, returnedAt: '2026-01-18T09:00:00Z' });
 
     expect(prisma.borrowRequest.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -138,7 +144,7 @@ describe('BorrowRequestsService.update', () => {
     prisma.borrowRequest.update.mockImplementation(({ data }: { data: unknown }) => Promise.resolve(data));
     prisma.book.update.mockResolvedValue({});
 
-    await service.update(1, { status: 'RETURNED', returnedAt: '2026-01-10T09:00:00Z' });
+    await service.update(1, { status: BorrowStatus.RETURNED, returnedAt: '2026-01-10T09:00:00Z' });
 
     expect(prisma.borrowRequest.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ fineAmount: 0 }) }),
@@ -149,7 +155,7 @@ describe('BorrowRequestsService.update', () => {
     const { prisma, service } = setup();
     prisma.borrowRequest.findUnique.mockResolvedValue(approved);
     await expect(
-      service.update(1, { status: 'RETURNED', returnedAt: '2025-12-01T00:00:00Z' }),
+      service.update(1, { status: BorrowStatus.RETURNED, returnedAt: '2025-12-01T00:00:00Z' }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -157,7 +163,7 @@ describe('BorrowRequestsService.update', () => {
     const { prisma, service } = setup();
     prisma.borrowRequest.findUnique.mockResolvedValue(pending);
     await expect(
-      service.update(1, { status: 'REJECTED', dueDate: '2099-01-01T00:00:00Z' }),
+      service.update(1, { status: BorrowStatus.REJECTED, dueDate: '2099-01-01T00:00:00Z' }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
