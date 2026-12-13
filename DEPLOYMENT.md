@@ -5,7 +5,7 @@
 |---|---|---|
 | Database | Neon (serverless PostgreSQL) | private connection string |
 | API (`api/`) | Render (Web Service) | `https://library-management-system-134l.onrender.com` |
-| Client (`client/`) | Vercel | `https://library-management-system-abmiha.vercel.app/` |
+| Client (`client/`) | Vercel | `https://library-management-system-abmiha.vercel.app` |
 
 **Deployed commit:** `: output of git rev-parse --short HEAD>` from the `main` branch (tag `v1.0.0`).
 Both services deploy automatically from `main`, so the live apps always match the repository.
@@ -49,7 +49,7 @@ Both services deploy automatically from `main`, so the live apps always match th
    |---|---|
    | `DATABASE_URL` | the Neon connection string from step 1 |
    | `JWT_SECRET` | a new random 48-byte string (different from local) |
-   | `CLIENT_URL` | the Vercel URL (set after step 3), e.g. `https://library-management-system-abmiha.vercel.app/` |
+   | `CLIENT_URL` | the Vercel URL (set after step 3), e.g. `https://library-management-system-abmiha.vercel.app` |
    | `NODE_VERSION` | `22` |
 
 4. Deployed and checked `https://<api>/books`, which returns JSON.
