@@ -1,18 +1,8 @@
 # Contributions
 
-Each entry is written by the team member it describes, and every claim can be checked with:
-
-```bash
-git shortlog -sn --all                       # commits per author
-git log --author="<name>" --oneline          # that person's commits
-git log --author="<name>" --stat             # files they changed
-```
-
-
-
 ---
 
-## `<Full name>` (GitHub: `<username>`)
+## `<Abdurohman Worku Dawud` (GitHub: `<Abdurohmanworku>`)
 
 **Role:** `< Backend lead / Frontend lead / Full-stack>`
 
