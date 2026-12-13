@@ -1,30 +1,37 @@
+
 # Deployment
 
 | Part | Host | URL |
 |---|---|---|
-| Database | `<REPLACE: Neon / Supabase / Railway>` (PostgreSQL) | private connection string |
-| API (`api/`) | Render (Web Service) | `<REPLACE: https://your-api.onrender.com>` |
-| Client (`client/`) | Vercel | `<REPLACE: https://your-app.vercel.app>` |
+| Database | Neon (serverless PostgreSQL) | private connection string |
+| API (`api/`) | Render (Web Service) | `https://library-management-system-134l.onrender.com` |
+| Client (`client/`) | Vercel | `https://library-management-system-abmiha.vercel.app` |
 
-**Deployed commit:** `<REPLACE: output of git rev-parse --short HEAD>` from the `main` branch (tag `v1.0.0`).
+**Deployed commit:** `: output of git rev-parse --short HEAD>` from the `main` branch (tag `v1.0.0`).
 Both services deploy automatically from `main`, so the live apps always match the repository.
 
 ---
 
-## 1. Database
+## 1. Database on Neon
 
-1. Created a PostgreSQL database on `<provider>` and copied its connection string (`postgresql://USER:PASSWORD@HOST:5432/DB?sslmode=require`).
-2. Applied the schema from my machine, with `DATABASE_URL` pointing at that database:
+1. Created a Neon project (region closest to the API host, e.g. AWS Frankfurt `eu-central-1`) with a database named `neondb`.
+2. Opened **Connect**, switched **Connection pooling OFF** to get the *direct* connection string (the host has no `-pooler` in it), and copied it.
+3. Made it Prisma-friendly by removing `channel_binding=require` if present and adding a connect timeout, so it ends like:
+   ```
+   postgresql://USER:PASSWORD@ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=require&connect_timeout=15
+   ```
+4. Applied the committed migrations and demo data from my machine, with that string as `DATABASE_URL` in `api/.env`:
    ```bash
    cd api
    npx prisma migrate deploy
    npx prisma db seed
    ```
    `migrate deploy` applies the committed migrations without prompting (unlike `migrate dev`, it never resets data).
+5. Checked the **Tables** view in the Neon console: `User`, `Genre`, `Book`, `BorrowRequest`, `Space`, `Booking` exist and `Book` has 18 rows.
 
-## 2. API on Render
+## 2. API on Render (deployed from GitHub)
 
-1. **New → Web Service**, connected the GitHub repository.
+1. **New → Web Service**, connected the GitHub repository and chose the `main` branch. **Auto-Deploy** is on, so every push to `main` redeploys.
 2. Settings:
 
    | Setting | Value |
@@ -34,21 +41,22 @@ Both services deploy automatically from `main`, so the live apps always match th
    | Build Command | `npm install && npx prisma generate && npm run build` |
    | Start Command | `npx prisma migrate deploy && node dist/main` |
    | Health Check Path | `/` |
+   | Region | same region as the Neon database |
 
 3. Environment variables:
 
    | Key | Value |
    |---|---|
-   | `DATABASE_URL` | connection string from step 1 |
+   | `DATABASE_URL` | the Neon connection string from step 1 |
    | `JWT_SECRET` | a new random 48-byte string (different from local) |
-   | `CLIENT_URL` | the Vercel URL (set after step 3), e.g. `https://your-app.vercel.app` |
+   | `CLIENT_URL` | the Vercel URL (set after step 3), e.g. `https://library-management-system-abmiha.vercel.app` |
    | `NODE_VERSION` | `22` |
 
 4. Deployed and checked `https://<api>/books`, which returns JSON.
 
-## 3. Client on Vercel
+## 3. Client on Vercel (deployed from GitHub)
 
-1. **Add New → Project**, imported the repository.
+1. **Add New → Project**, imported the GitHub repository. Every push to `main` redeploys; pull requests get preview URLs.
 2. Settings: Root Directory `client`, Framework Preset **Vite** (build `npm run build`, output `dist`).
 3. Environment variable: `VITE_API_URL` = the Render URL, with no trailing slash.
 4. Added `client/vercel.json` so deep links work (see issues below).
@@ -102,8 +110,18 @@ Both services deploy automatically from `main`, so the live apps always match th
 **Cause:** `prisma.config.ts` imports `dotenv`, which was only a dev dependency of the local setup.
 **Fix:** `npm install dotenv` so it is listed in `dependencies`.
 
+### 8. Prisma could not connect to Neon *(only if you saw it)*
+**Symptom:** `P1001: Can't reach database server` or an SSL/authentication error during `migrate deploy`.
+**Cause:** The copied connection string contained `channel_binding=require`, or it used the pooled (`-pooler`) host, which does not support the advisory locks migrations use.
+**Fix:** Used the direct (non-pooled) connection string and removed `channel_binding=require`, keeping `sslmode=require`.
+
+### 9. First request after a quiet period failed or was slow *(only if you saw it)*
+**Symptom:** The first API call after several idle minutes was slow, occasionally returning a 500 for the first request.
+**Cause:** Neon's free tier suspends compute after about 5 minutes without queries and wakes it on the next connection.
+**Fix:** Added `connect_timeout=15` to `DATABASE_URL` so Prisma waits for the database to wake instead of giving up. The first request after idle stays slower, which is expected on the free tier.
+
 ---
 
 ## Redeploying
 
-Merging to `main` triggers both hosts. A schema change needs a migration committed with it (`npx prisma migrate dev --name <change>`); the API's start command applies it with `prisma migrate deploy`.
+Merging to `main` on GitHub triggers both hosts automatically (Render for the API, Vercel for the client). A schema change needs a migration committed with it (`npx prisma migrate dev --name <change>`); the API's start command applies it with `prisma migrate deploy`.

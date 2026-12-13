@@ -2,8 +2,8 @@
 
 A full-stack library platform where patrons browse and search a book catalog, build a reading list, request to borrow books, and book study spaces, while librarians manage loans, fines and bookings from an admin area.
 
-**🌐 Live app:** `<REPLACE: https://your-app.vercel.app>`
-**🔌 Live API:** `<REPLACE: https://your-api.onrender.com>`
+**🌐 Live app:** `https://library-management-system-abmiha.vercel.app`
+**🔌 Live API:** `https://library-management-system-134l.onrender.com`
 **📦 Repository:** https://github.com/Abdurohmanworku/library-management-system
 
 > Demo accounts: **librarian** `librarian@library.test` / **patron** `patron@library.test`, both with password `Password123!`.
